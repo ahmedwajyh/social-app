@@ -4,7 +4,7 @@ import { generalRules } from "../../common/utils/generelRules.js";
 export const userIdSchema = {
     params: z.object({
         userId: generalRules.id
-    })
+    }).strict()
 };
 
 export const updateProfileSchema = {
@@ -14,29 +14,51 @@ export const updateProfileSchema = {
         age: generalRules.age.optional(),
         gender: generalRules.gender.optional(),
         phone: generalRules.phone.optional(),
-        bio: z.string().trim().max(160, "Bio cannot exceed 160 characters.").optional(),
-        profilePicture: z.string().url("Profile picture must be a valid URL.").optional()
-    }).refine((value) => Object.values(value).some((item) => item !== undefined), {
-        message: "Provide at least one profile field to update."
+        bio: z.string()
+            .trim()
+            .max(160, "Bio cannot exceed 160 characters.")
+            .optional(),
+        profilePicture: z.string()
+            .url("Profile picture must be a valid URL.")
+            .optional()
     })
+    .strict()
+    .refine(
+        (value) => Object.values(value).some((item) => item !== undefined),
+        {
+            message: "Provide at least one profile field to update."
+        }
+    )
 };
 
 export const privacySchema = {
     body: z.object({
         isPrivate: z.boolean()
-    })
+    }).strict()
 };
 
 export const searchUsersSchema = {
     query: z.object({
-        q: z.string().trim().min(1).max(80),
-        page: z.coerce.number().int().min(1).optional(),
-        limit: z.coerce.number().int().min(1).max(50).optional()
-    })
+        q: z.string()
+            .trim()
+            .min(1, "Search query is required.")
+            .max(80, "Search query cannot exceed 80 characters."),
+
+        page: z.coerce.number()
+            .int()
+            .min(1)
+            .optional(),
+
+        limit: z.coerce.number()
+            .int()
+            .min(1)
+            .max(50)
+            .optional()
+    }).strict()
 };
 
 export const requesterIdSchema = {
     params: z.object({
         requesterId: generalRules.id
-    })
+    }).strict()
 };

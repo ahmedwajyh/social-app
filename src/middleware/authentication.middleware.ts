@@ -6,7 +6,7 @@ import { KEY_ACCESS } from "../config/config.service.js";
 import { userModel } from "../DB/models/user.model.js";
 import { UnauthorizedException } from "../common/exception/index.js";
 
-export const authentication: RequestHandler = async (
+export const authentication: RequestHandler = async(
     req,
     _res,
     next

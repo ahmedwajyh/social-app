@@ -1,6 +1,7 @@
 import type { RequestHandler } from "express";
 
 import { RoleEnum } from "../common/utils/enum/user.enum.js";
+
 import {
     ForbiddenException,
     UnauthorizedException
@@ -10,8 +11,7 @@ export const authorization = (
     accessRole: RoleEnum[]
 ): RequestHandler => {
 
-    return (req, res, next) => {
-
+    return (req, _res, next) => {
         try {
 
             if (!req.user) {

@@ -1,27 +1,48 @@
-import express, { type NextFunction, type Request, type Response } from "express";
+import express, {
+    type NextFunction,
+    type Request,
+    type Response
+} from "express";
+
 import cors from "cors";
-import NotificationService from "./common/service/Notifiction.service";
 import { rateLimit } from "express-rate-limit";
+
+import NotificationService from "./common/service/Notifiction.service.js";
+
 import { connectionDB } from "./DB/connection.db.js";
 import RedisService from "./DB/connection.redis.js";
+
 import { globalError } from "./middleware/error.middleware.js";
-import { authRouter, userRouter, postRouter } from "./modules/index.js";
-import { AppException } from "./common/exception/index.js";
+
+import {
+    authRouter,
+    userRouter,
+    postRouter,
+    commentRouter
+} from "./modules/index.js";
+
+import {
+    AppException,
+    BadRequestException
+} from "./common/exception/index.js";
+
 import {
     ALLOWED_ORIGINS,
     PORT,
     validateRuntimeConfig
 } from "./config/config.service.js";
-import { title } from "node:process";
 
 const app: express.Application = express();
 
+
+// Rate Limiter
 const limiter = rateLimit({
     windowMs: 10 * 60 * 1000,
     limit: 40,
     standardHeaders: "draft-7",
     legacyHeaders: false,
-    handler: (req: Request, res: Response) => {
+
+    handler: (_req: Request, res: Response) => {
         res.status(429).json({
             message: "Too many requests. Please try again later.",
             status: 429
@@ -29,48 +50,120 @@ const limiter = rateLimit({
     }
 });
 
+
+// Bootstrap
 export const bootstrap = async () => {
+
+    // Validate Environment Variables
     validateRuntimeConfig();
+
+    // Connect Database
     await connectionDB();
+
+    // Connect Redis
     await RedisService.connect();
 
+
+    // CORS Configuration
     const corsOrigin: string | string[] = ALLOWED_ORIGINS.includes("*")
         ? "*"
         : ALLOWED_ORIGINS;
 
+
+    // Global Middlewares
     app.use(express.json({ limit: "2mb" }));
     app.use(cors({ origin: corsOrigin }));
     app.use(limiter);
 
-    app.get("/", (req: Request, res: Response) => {
-        res.status(200).json({ message: "Welcome to Social App by ahmed wageeh", status: 200 });
+
+    // Home Route
+    app.get("/", (_req: Request, res: Response) => {
+        res.status(200).json({
+            message: "Welcome to Social App by ahmed wageeh",
+            status: 200
+        });
     });
 
-    app.post(`/sendnotfiction`, async(req: Request, res: Response) => {
-   console.log(req.body)
-await NotificationService.sendNotifcition({
-    token:req.body.token,
-    data:{
-        title:"hi ahmed ",
-        body:"helo ahmed wageeh"
 
-    }
+    // Send Notification
+    app.post(
+        "/sendnotfiction",
+        async (
+            req: Request,
+            res: Response,
+            next: NextFunction
+        ): Promise<void> => {
+            try {
 
-})
-    });
+                const token = req.body?.token;
 
+                if (
+                    typeof token !== "string" ||
+                    !token.trim()
+                ) {
+                    throw new BadRequestException(
+                        "Notification token is required"
+                    );
+                }
+
+                await NotificationService.sendNotifcition({
+                    token,
+                    data: {
+                        title: "hi ahmed",
+                        body: "hello ahmed wageeh"
+                    }
+                });
+
+                res.status(200).json({
+                    message: "Notification sent successfully",
+                    status: 200
+                });
+
+            } catch (error) {
+                next(error);
+            }
+        }
+    );
+
+
+    // Auth Routes
     app.use("/auth", authRouter);
+
+
+    // User Routes
     app.use("/users", userRouter);
+
+
+    // Post Routes
     app.use("/posts", postRouter);
 
-    app.use((req: Request, res: Response, next: NextFunction) => {
-        next(new AppException("The requested route was not found", 404));
-    });
 
+    // Comment Routes
+    app.use("/posts", commentRouter);
+
+
+    // Not Found Handler
+    app.use(
+        (req: Request, res: Response, next: NextFunction) => {
+            next(
+                new AppException(
+                    "The requested route was not found",
+                    404
+                )
+            );
+        }
+    );
+
+
+    // Global Error Handler
     app.use(globalError);
 
+
+    // Start Server
     const server = app.listen(PORT, () => {
-        console.log(`Social App is listening on port ${PORT} 🙌`);
+        console.log(
+            `Social App is listening on port ${PORT} 🙌`
+        );
     });
 
     return server;

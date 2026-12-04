@@ -1,61 +1,67 @@
 import mongoose from "mongoose";
 
-export interface IComment {
-    user: mongoose.Types.ObjectId;
-    text: string;
-    createdAt?: Date;
-    updatedAt?: Date;
-    _id?: mongoose.Types.ObjectId;
-}
-
 export interface IPost {
     author: mongoose.Types.ObjectId;
     content: string;
     images: string[];
     likes: mongoose.Types.ObjectId[];
-    comments: IComment[];
+    createdAt?: Date;
+    updatedAt?: Date;
 }
 
-const commentSchema = new mongoose.Schema<IComment>({
-    user: {
-        type: mongoose.Schema.Types.ObjectId,
-        ref: "User",
-        required: true
+const postSchema = new mongoose.Schema<IPost>(
+    {
+        author: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: "User",
+            required: true
+        },
+
+        content: {
+            type: String,
+            trim: true,
+            maxlength: 5000,
+            default: ""
+        },
+
+        images: {
+            type: [{
+                type: String,
+                trim: true
+            }],
+            default: []
+        },
+
+        likes: {
+            type: [{
+                type: mongoose.Schema.Types.ObjectId,
+                ref: "User"
+            }],
+            default: []
+        }
     },
-    text: {
-        type: String,
-        trim: true,
-        minlength: 1,
-        maxlength: 1000,
-        required: true
+    {
+        timestamps: true,
+        strict: true
     }
-}, { timestamps: true });
+);
 
-const postSchema = new mongoose.Schema<IPost>({
-    author: {
-        type: mongoose.Schema.Types.ObjectId,
-        ref: "User",
-        required: true,
-        index: true
-    },
-    content: {
-        type: String,
-        trim: true,
-        maxlength: 5000,
-        default: ""
-    },
-    images: [{
-        type: String,
-        trim: true
-    }],
-    likes: [{
-        type: mongoose.Schema.Types.ObjectId,
-        ref: "User"
-    }],
-    comments: [commentSchema]
-}, { timestamps: true });
 
+// Indexes
+postSchema.index({ author: 1, createdAt: -1 });
 postSchema.index({ createdAt: -1 });
+
+
+// Prevent Empty Posts
+postSchema.pre("validate", function () {
+    if (!this.content?.trim() && !this.images?.length) {
+        this.invalidate(
+            "content",
+            "Post must contain text or at least one image."
+        );
+    }
+});
+
 
 export const postModel =
     (mongoose.models.Post as mongoose.Model<IPost>) ||

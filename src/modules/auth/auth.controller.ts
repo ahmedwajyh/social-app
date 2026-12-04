@@ -6,7 +6,10 @@ import UserService from "../user/user.service.js";
 import { responseFormatter } from "../../middleware/response.middleware.js";
 import { Validation } from "../../middleware/validation.middleware.js";
 
-import { UnauthorizedException } from "../../common/exception/index.js";
+import {
+    UnauthorizedException,
+    ForbiddenException
+} from "../../common/exception/index.js";
 
 import {
     signupSchema,
@@ -28,7 +31,6 @@ import {
 
 import { StoreEnum } from "../../common/service/store.enum.js";
 import R2Service from "../../common/service/s3.service";
-import { any } from "joi";
 
 const router = express.Router({
     strict: true,
@@ -38,15 +40,46 @@ const router = express.Router({
 
 const r2Service = new R2Service();
 
+// ==================== HELPERS ====================
+
 // Get User ID
 const getUserId = (req: Request): string => {
     const user = req.user;
 
     if (!user || typeof user.id !== "string") {
-        throw new UnauthorizedException("Invalid token payload");
+        throw new UnauthorizedException("Please login first");
     }
 
     return user.id;
+};
+
+// Check File Ownership
+const isOwnedKey = (key: unknown, userId: string): key is string => {
+    if (typeof key !== "string" || !key.trim()) {
+        return false;
+    }
+
+    const userPrefix = `Users/${userId}/`;
+
+    return (
+        key.startsWith(userPrefix) &&
+        !key.split("/").includes("..")
+    );
+};
+
+// Check Folder Ownership
+const isOwnedFolder = (folder: unknown, userId: string): folder is string => {
+    if (typeof folder !== "string" || !folder.trim()) {
+        return false;
+    }
+
+    const userPrefix = `Users/${userId}/`;
+
+    return (
+        folder.startsWith(userPrefix) &&
+        !folder.split("/").includes("..") &&
+        folder.replace(/\/+$/, "") !== `Users/${userId}`
+    );
 };
 
 // ==================== AUTH ====================
@@ -59,16 +92,6 @@ router.post(
         status: 201,
         data: await AuthService.signup(req.body),
         extra: "User signup successfully",
-    }))
-);
-
-// Test
-router.post(
-    "/test",
-    responseFormatter(async () => ({
-        status: 201,
-        data: await AuthService.test(),
-        extra: "Test user created successfully",
     }))
 );
 
@@ -225,7 +248,7 @@ router.post(
         });
 
         const data = await Promise.all(
-            keys.map(async (key:string) => ({
+            keys.map(async (key: string) => ({
                 key,
                 url: await r2Service.getSignedUrl(key),
             }))
@@ -245,15 +268,10 @@ router.delete(
     authentication,
     responseFormatter(async (req: Request) => {
         const { key } = req.body;
-
-        if (typeof key !== "string" || !key) {
-            throw new Error("Image key is required");
-        }
-
         const userId = getUserId(req);
 
-        if (!key.startsWith(`Users/${userId}/`)) {
-            throw new UnauthorizedException(
+        if (!isOwnedKey(key, userId)) {
+            throw new ForbiddenException(
                 "You are not allowed to delete this image"
             );
         }
@@ -319,7 +337,7 @@ router.post(
         });
 
         const data = await Promise.all(
-            keys.map(async (key:string) => ({
+            keys.map(async (key: string) => ({
                 key,
                 url: await r2Service.getSignedUrl(key),
             }))
@@ -371,11 +389,8 @@ router.get(
         const userId = getUserId(req);
         const key = req.query.key;
 
-        if (
-            typeof key !== "string" ||
-            !key.startsWith(`Users/${userId}/`)
-        ) {
-            throw new UnauthorizedException("Invalid file key");
+        if (!isOwnedKey(key, userId)) {
+            throw new ForbiddenException("Invalid file key");
         }
 
         const url = await r2Service.downloadFile(key);
@@ -396,11 +411,8 @@ router.post(
         const userId = getUserId(req);
         const { key } = req.body;
 
-        if (
-            typeof key !== "string" ||
-            !key.startsWith(`Users/${userId}/`)
-        ) {
-            throw new UnauthorizedException(
+        if (!isOwnedKey(key, userId)) {
+            throw new ForbiddenException(
                 "You are not allowed to access this file"
             );
         }
@@ -450,11 +462,8 @@ router.delete(
         const userId = getUserId(req);
         const { key } = req.body;
 
-        if (
-            typeof key !== "string" ||
-            !key.startsWith(`Users/${userId}/`)
-        ) {
-            throw new UnauthorizedException(
+        if (!isOwnedKey(key, userId)) {
+            throw new ForbiddenException(
                 "You are not allowed to delete this file"
             );
         }
@@ -481,16 +490,12 @@ router.delete(
             throw new Error("Files keys are required");
         }
 
-        const userPrefix = `Users/${userId}/`;
-
-        const isValid = keys.every(
-            (key: unknown) =>
-                typeof key === "string" &&
-                key.startsWith(userPrefix)
+        const validKeys = keys.every(
+            (key: unknown) => isOwnedKey(key, userId)
         );
 
-        if (!isValid) {
-            throw new UnauthorizedException(
+        if (!validKeys) {
+            throw new ForbiddenException(
                 "You are not allowed to delete these files"
             );
         }
@@ -513,17 +518,8 @@ router.delete(
         const userId = getUserId(req);
         const { folder } = req.body;
 
-        if (typeof folder !== "string" || !folder) {
-            throw new Error("Folder is required");
-        }
-
-        const userPrefix = `Users/${userId}/`;
-
-        if (
-            !folder.startsWith(userPrefix) ||
-            folder.replace(/\/+$/, "") === `Users/${userId}`
-        ) {
-            throw new UnauthorizedException(
+        if (!isOwnedFolder(folder, userId)) {
+            throw new ForbiddenException(
                 "You are not allowed to delete this folder"
             );
         }

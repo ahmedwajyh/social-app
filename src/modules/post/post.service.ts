@@ -121,58 +121,9 @@ class PostService {
         return { message: "Post deleted successfully" };
     };
 
-    likePost = async (userId: string, postId: string) => {
-        await this.getPost(userId, postId);
+const 
 
-        await postModel.updateOne(
-            { _id: postId },
-            { $addToSet: { likes: new mongoose.Types.ObjectId(userId) } }
-        );
-        return { message: "Post liked successfully" };
-    };
 
-    unlikePost = async (userId: string, postId: string) => {
-        await this.getPost(userId, postId);
-        const result = await postModel.updateOne(
-            { _id: postId },
-            { $pull: { likes: new mongoose.Types.ObjectId(userId) } }
-        );
-        if (result.matchedCount === 0) throw new NotFoundException("Post not found");
-        return { message: "Post unliked successfully" };
-    };
 
-    addComment = async (userId: string, postId: string, text: string) => {
-        await this.getPost(userId, postId);
-        const post = await postModel.findById(postId);
-        if (!post) throw new NotFoundException("Post not found");
-
-        post.comments.push({
-            user: new mongoose.Types.ObjectId(userId),
-            text: text.trim()
-        });
-        await post.save();
-        return this.getPost(userId, postId);
-    };
-
-    deleteComment = async (userId: string, postId: string, commentId: string) => {
-        await this.getPost(userId, postId);
-        const post = await postModel.findById(postId);
-        if (!post) throw new NotFoundException("Post not found");
-
-        const commentIndex = post.comments.findIndex(
-            (comment) => (comment as unknown as { _id: mongoose.Types.ObjectId })._id.toString() === commentId
-        );
-        if (commentIndex === -1) throw new NotFoundException("Comment not found");
-
-        const comment = post.comments[commentIndex];
-        if (!comment || comment.user.toString() !== userId) {
-            throw new ForbiddenException("You can only delete your own comments");
-        }
-
-        post.comments.splice(commentIndex, 1);
-        await post.save();
-        return this.getPost(userId, postId);
-    };
 }
-
 export default new PostService();

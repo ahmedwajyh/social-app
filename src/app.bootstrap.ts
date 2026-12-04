@@ -1,6 +1,6 @@
 import express, { type NextFunction, type Request, type Response } from "express";
 import cors from "cors";
-import NotificationService from "./common/service/notifiction.service";
+import NotificationService from "./common/service/Notifiction.service";
 import { rateLimit } from "express-rate-limit";
 import { connectionDB } from "./DB/connection.db.js";
 import RedisService from "./DB/connection.redis.js";

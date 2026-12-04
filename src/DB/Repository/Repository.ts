@@ -1,4 +1,9 @@
+import { Filter } from "firebase-admin/firestore";
+import { string } from "joi";
 import type { Model, QueryOptions, QueryFilter, UpdateQuery, SaveOptions } from "mongoose";
+import { Promise } from "mongoose";
+import { match } from "node:assert";
+import { number } from "zod/v3";
 
 export class DBRepository<T> {
 
@@ -17,7 +22,45 @@ export class DBRepository<T> {
         projection?: any
     }) => {
         return await this.model.findOne(filter, projection, options);
-    }
+    };paginate = async ({
+    page,
+    limit,
+    Filter
+}: {
+    page?: number | string,
+    limit?: number | string,
+    Filter?: QueryFilter<T>,
+}) => {
+
+    page = Number(page) || 1;
+    limit = Number(limit) || 2;
+
+    if (page < 1) page = 1;
+    if (limit < 1) limit = 1;
+
+    const skip = (page - 1) * limit;
+
+    const [data, totalDoc] = await Promise.all([
+        this.model.find({ ...Filter })
+            .limit(Number(limit))
+            .skip(Number(skip)),
+
+        this.model.countDocuments({ ...Filter })
+    ]);
+
+    const totalPages = Math.ceil(totalDoc / limit);
+
+    return {
+        meta: {
+            currentPage: page,
+            limit,
+            totalPages,
+            totalDoc,
+        },
+        data
+    };
+};
+
 
     find = async ({ filter, options = {} }: {
         filter: QueryFilter<T>,

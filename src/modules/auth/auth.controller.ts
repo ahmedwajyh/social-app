@@ -27,7 +27,8 @@ import {
 } from "../../middleware/multer.cloud.js";
 
 import { StoreEnum } from "../../common/service/store.enum.js";
-import { S3Service } from "../../common/service/s3.service.js";
+import R2Service from "../../common/service/s3.service";
+import { any } from "joi";
 
 const router = express.Router({
     strict: true,
@@ -35,8 +36,9 @@ const router = express.Router({
     caseSensitive: true,
 });
 
-const s3Service = new S3Service();
+const r2Service = new R2Service();
 
+// Get User ID
 const getUserId = (req: Request): string => {
     const user = req.user;
 
@@ -46,6 +48,8 @@ const getUserId = (req: Request): string => {
 
     return user.id;
 };
+
+// ==================== AUTH ====================
 
 // Signup
 router.post(
@@ -157,6 +161,8 @@ router.post(
     })
 );
 
+// ==================== USER ====================
+
 // Profile
 router.get(
     "/profile",
@@ -167,6 +173,8 @@ router.get(
         extra: "Profile retrieved successfully",
     }))
 );
+
+// ==================== R2 UPLOAD ====================
 
 // Upload Single Image
 router.post(
@@ -180,13 +188,13 @@ router.post(
 
         const userId = getUserId(req);
 
-        const key = await s3Service.uploadFile({
+        const key = await r2Service.uploadFile({
             file: req.file,
             path: `Users/${userId}`,
             store_type: StoreEnum.memory,
         });
 
-        const url = await s3Service.getSignedUrl(key);
+        const url = await r2Service.getSignedUrl(key);
 
         return {
             status: 201,
@@ -210,16 +218,16 @@ router.post(
 
         const userId = getUserId(req);
 
-        const keys = await s3Service.uploadFiles({
+        const keys = await r2Service.uploadFiles({
             files,
             path: `Users/${userId}`,
             store_type: StoreEnum.memory,
         });
 
         const data = await Promise.all(
-            keys.map(async (key) => ({
+            keys.map(async (key:string) => ({
                 key,
-                url: await s3Service.getSignedUrl(key),
+                url: await r2Service.getSignedUrl(key),
             }))
         );
 
@@ -250,7 +258,7 @@ router.delete(
             );
         }
 
-        await s3Service.deleteFile(key);
+        await r2Service.deleteFile(key);
 
         return {
             status: 200,
@@ -259,6 +267,8 @@ router.delete(
         };
     })
 );
+
+// ==================== FILE UPLOAD ====================
 
 // Upload Single File
 router.post(
@@ -272,13 +282,13 @@ router.post(
 
         const userId = getUserId(req);
 
-        const key = await s3Service.uploadFile({
+        const key = await r2Service.uploadFile({
             file: req.file,
             path: `Users/${userId}/Files`,
             store_type: StoreEnum.memory,
         });
 
-        const url = await s3Service.getSignedUrl(key);
+        const url = await r2Service.getSignedUrl(key);
 
         return {
             status: 201,
@@ -302,16 +312,16 @@ router.post(
 
         const userId = getUserId(req);
 
-        const keys = await s3Service.uploadFiles({
+        const keys = await r2Service.uploadFiles({
             files,
             path: `Users/${userId}/Files`,
             store_type: StoreEnum.memory,
         });
 
         const data = await Promise.all(
-            keys.map(async (key) => ({
+            keys.map(async (key:string) => ({
                 key,
-                url: await s3Service.getSignedUrl(key),
+                url: await r2Service.getSignedUrl(key),
             }))
         );
 
@@ -335,13 +345,13 @@ router.post(
 
         const userId = getUserId(req);
 
-        const key = await s3Service.uploadLargeFile({
+        const key = await r2Service.uploadLargeFile({
             file: req.file,
             path: `Users/${userId}/LargeFiles`,
             store_type: StoreEnum.disk,
         });
 
-        const url = await s3Service.getSignedUrl(key);
+        const url = await r2Service.getSignedUrl(key);
 
         return {
             status: 201,
@@ -350,6 +360,8 @@ router.post(
         };
     })
 );
+
+// ==================== DOWNLOAD ====================
 
 // Download File
 router.get(
@@ -366,7 +378,7 @@ router.get(
             throw new UnauthorizedException("Invalid file key");
         }
 
-        const url = await s3Service.downloadFile(key);
+        const url = await r2Service.downloadFile(key);
 
         return {
             status: 200,
@@ -393,7 +405,7 @@ router.post(
             );
         }
 
-        const url = await s3Service.getSignedUrl(key, 3600);
+        const url = await r2Service.getSignedUrl(key, 3600);
 
         return {
             status: 200,
@@ -407,6 +419,8 @@ router.post(
     })
 );
 
+// ==================== GET FILES ====================
+
 // Get Files
 router.get(
     "/get-files",
@@ -414,7 +428,7 @@ router.get(
     responseFormatter(async (req: Request) => {
         const userId = getUserId(req);
 
-        const result = await s3Service.getFiles({
+        const result = await r2Service.getFiles({
             path: `Users/${userId}/Files`,
         });
 
@@ -425,6 +439,8 @@ router.get(
         };
     })
 );
+
+// ==================== DELETE FILES ====================
 
 // Delete Single File
 router.delete(
@@ -443,7 +459,7 @@ router.delete(
             );
         }
 
-        await s3Service.deleteFile(key);
+        await r2Service.deleteFile(key);
 
         return {
             status: 200,
@@ -479,7 +495,7 @@ router.delete(
             );
         }
 
-        await s3Service.deleteFiles(keys);
+        await r2Service.deleteFiles(keys);
 
         return {
             status: 200,
@@ -512,7 +528,7 @@ router.delete(
             );
         }
 
-        await s3Service.deleteFolder(folder);
+        await r2Service.deleteFolder(folder);
 
         return {
             status: 200,

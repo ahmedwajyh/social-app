@@ -1,12 +1,24 @@
 import type { NextFunction, Request, Response, RequestHandler } from "express";
 
+export const successresponse = (
+    fn: (body: any) => Promise<any>
+): RequestHandler => {
 
-export const successresponse=(fn:Function) =>{
-    return async(req:Request,res:Response,next:NextFunction)=>{
+    return async (req: Request, res: Response, next: NextFunction) => {
 
-const{status=200,message="done",data=undefined}=await fn(req,res,next)
-return res.status(status).json({message,status,data})
+        try {
 
+            const data = await fn(req.body);
 
-    }
-}
+            return res.status(200).json({
+                message: true,
+                status: 200,
+                data,
+                extra: "done"
+            });
+
+        } catch (error) {
+            return next(error);
+        }
+    };
+};

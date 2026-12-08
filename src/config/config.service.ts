@@ -20,6 +20,8 @@ export const PORT: number = Number.parseInt(
 export const DB_URI: string =
     process.env.DB_URI ?? "";
 
+export const DB_URI_ONLINE: string =
+    process.env.DB_URI_ONLINE ?? "";
 // ==================== REDIS ====================
 
 export const REDIS_URI: string =

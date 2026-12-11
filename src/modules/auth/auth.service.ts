@@ -21,6 +21,9 @@ import {
 } from "../../config/config.service.js";
 
 import { OAuth2Client } from "google-auth-library";
+import { users } from "../../graphql/graphql.fildes.js";
+import { graphql } from "graphql";
+import { GraphQLError } from "graphql";
 
 const googleClient = new OAuth2Client(WEB_CLIENT_ID || undefined);
 
@@ -417,6 +420,29 @@ class AuthService {
             message: "Password reset successfully"
         };
     };
+// --================//
+getuser= (args:any)=>{
+
+
+                return users.find((user) => user.id === args.id);
+
+
+
 }
+createuser = (args: any) => {
+
+    const { id, name, age, gendr } = args;
+
+    const userExiste = users.find(user => user.id == args.id);
+
+    if (userExiste)
+        throw new GraphQLError('user userExiste');
+
+    users.push({ id, name, age, gendr });
+
+    return users;
+}};
+
+
 
 export default new AuthService();

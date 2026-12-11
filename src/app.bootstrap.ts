@@ -14,6 +14,8 @@ import RedisService from "./DB/connection.redis.js";
 
 import { globalError } from "./middleware/error.middleware.js";
 
+
+
 import {
     authRouter,
     userRouter,
@@ -31,6 +33,11 @@ import {
     PORT,
     validateRuntimeConfig
 } from "./config/config.service.js";
+import { name } from "nodemailer/lib/package-info.js";
+import { resolve } from "node:dns";
+import { Schema } from "zod/v3";
+import { createHandler } from "graphql-http/lib/use/express";
+import { schema } from "./graphql/graphql.fildes";
 
 const app: express.Application = express();
 
@@ -51,6 +58,9 @@ const limiter = rateLimit({
 });
 
 
+app.use("/graphql", createHandler({
+    schema
+}));
 // Bootstrap
 export const bootstrap = async () => {
 
@@ -83,6 +93,14 @@ export const bootstrap = async () => {
             status: 200
         });
     });
+
+
+
+
+
+
+
+
 
 
     // Send Notification

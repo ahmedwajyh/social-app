@@ -2,7 +2,6 @@ import {
     GraphQLObjectType,
     GraphQLSchema
 } from "graphql";
-
 import { authfilds } from "../modules/auth/graphql/auth.filds";
 import { authvildes } from "../modules/auth/graphql/auth.args";
 import { authtyps } from "../modules/auth/graphql/auth.type";
